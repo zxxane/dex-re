@@ -1,4 +1,9 @@
---[[ Dex REContinued v1.2.3 Developed by Tesker103 A recontinuation of the old DEX Explorer with many features from the original roadmap ]]
+--[[
+	Dex REContinued v1.2.3
+	Developed by Tesker103
+	
+	A recontinuation of the old DEX Explorer with many features from the original roadmap
+]]
 
 local nodes = {}
 local selection
@@ -35,7 +40,11 @@ local game = cloneref(workspace.Parent)
 
 local EmbeddedModules = {
 	Explorer = function()
---[[ Explorer App Module The main explorer interface ]]
+--[[
+	Explorer App Module
+	
+	The main explorer interface
+]]
 		-- Common Locals
 		local Main,Lib,Apps,Settings -- Main Containers
 		local Explorer, Properties, ScriptViewer, ModelViewer, Notebook -- Major Apps
@@ -1091,6 +1100,7 @@ local getDescendants = function(obj)
 
 				if expanded == Explorer.SearchExpanded then context:AddRegistered("CLEAR_SEARCH_AND_JUMP_TO") end
 		if env.setclipboard then context:AddRegistered("COPY_PATH") end
+		context:AddRegistered("IDENTIFY_CLASS")
 		context:AddRegistered("INSERT_OBJECT")
 		context:AddRegistered("ADD_PROPERTY")
 		context:AddRegistered("SAVE_INST")
@@ -1572,13 +1582,23 @@ local getDescendants = function(obj)
 					end
 				end})
 
+				context:Register("IDENTIFY_CLASS",{Name = "Identify class", IconMap = Explorer.ClassIcons, Icon = "SelectionBox", OnClick = function()
+					Explorer.IdentifyClass()
+				end})
+
 				context:Register("INSERT_OBJECT",{Name = "Insert Object", IconMap = Explorer.MiscIcons, Icon = "InsertObject", OnClick = function()
 					local mouse = Main.Mouse
 					local x,y = Explorer.LastRightClickX or mouse.X, Explorer.LastRightClickY or mouse.Y
 					Explorer.InsertObjectContext:Show(x,y)
 				end})
 
-				--[[context:Register("CALL_FUNCTION",{Name = "Call Function", IconMap = Explorer.ClassIcons, Icon = 66, OnClick = function() end}) context:Register("GET_REFERENCES",{Name = "Get Lua References", IconMap = Explorer.ClassIcons, Icon = 34, OnClick = function() end})]]
+				--[[context:Register("CALL_FUNCTION",{Name = "Call Function", IconMap = Explorer.ClassIcons, Icon = 66, OnClick = function()
+
+				end})
+
+				context:Register("GET_REFERENCES",{Name = "Get Lua References", IconMap = Explorer.ClassIcons, Icon = 34, OnClick = function()
+
+				end})]]
 
 				context:Register("SAVE_INST",{Name = "Save to File", IconMap = Explorer.MiscIcons, Icon = "Save", OnClick = function()
 					local sList = selection.List
@@ -1604,7 +1624,14 @@ local getDescendants = function(obj)
 						end
 					end)
 				end})
---[[ context:Register("VIEW_CONNECTIONS",{Name = "View Connections", OnClick = function() end}) context:Register("VIEW_API",{Name = "View API Page", IconMap = Explorer.MiscIcons, Icon = "Reference", OnClick = function() end})]]
+--[[
+                context:Register("VIEW_CONNECTIONS",{Name = "View Connections", OnClick = function()
+                    
+                end})
+
+				context:Register("VIEW_API",{Name = "View API Page", IconMap = Explorer.MiscIcons, Icon = "Reference", OnClick = function()
+
+				end})]]
 
 		context:Register("3DVIEW_MODEL",{Name = "3D Preview Object", IconMap = Explorer.LegacyClassIcons, Icon = 54, OnClick = function()
 			local sList = selection.List
@@ -1992,7 +2019,107 @@ local getDescendants = function(obj)
 			if not Frames or #Frames == 0 then return warn("No valid keyframes found.") end
 			local DataString = SerializeCFrameTable(Frames, false)
 
-			local ScriptTemplate = [=[local AnimationData = ]=] .. DataString .. [=[ local RunService = game:GetService("RunService") local Character = nil -- define ur character here local function PlayAnim(Data, Model, Looped, Speed) local Frames = Data.Animation if not Frames or #Frames == 0 then return end local Motors = {} for _, Object in Model:GetDescendants() do local IsMotor = Object:IsA("Motor6D") local IsConstraint = Object:IsA("AnimationConstraint") if IsMotor or IsConstraint then local TargetPart = IsMotor and Object.Part1 or (Object.Attachment1 and Object.Attachment1.Parent or Object.Part1) if TargetPart then Motors[TargetPart.Name] = Object end Motors[Object.Name] = Object elseif Object:IsA("Bone") then Motors[Object.Name] = Object end end local IsR6 = Model:FindFirstChild("Torso") ~= nil if IsR6 then local R6Map = { UpperTorso = Motors["Torso"], LowerTorso = Motors["Torso"], Head = Motors["Head"], RightUpperArm = Motors["Right Arm"], RightLowerArm = Motors["Right Arm"], RightHand = Motors["Right Arm"], LeftUpperArm = Motors["Left Arm"], LeftLowerArm = Motors["Left Arm"], LeftHand = Motors["Left Arm"], RightUpperLeg = Motors["Right Leg"], RightLowerLeg = Motors["Right Leg"], RightFoot = Motors["Right Leg"], LeftUpperLeg = Motors["Left Leg"], LeftLowerLeg = Motors["Left Leg"], LeftFoot = Motors["Left Leg"] } for Key, Joint in R6Map do if not Motors[Key] then Motors[Key] = Joint end end end local MappedCount = 0 for Name in Frames[1].Data do if Motors[Name] and Name ~= "HumanoidRootPart" then MappedCount += 1 end end if MappedCount == 0 then return end local Humanoid = Model:FindFirstChildOfClass("Humanoid") if Humanoid then local Animator = Humanoid:FindFirstChildOfClass("Animator") if Animator then for _, Track in Animator:GetPlayingAnimationTracks() do Track:Stop(0) end end local AnimateScript = Model:FindFirstChild("Animate") if AnimateScript and AnimateScript:IsA("LocalScript") then AnimateScript.Enabled = false end end local function GetFramePair(TargetTime) if #Frames == 1 or TargetTime <= Frames[1].Time then return Frames[1], Frames[1] end if TargetTime >= Frames[#Frames].Time then return Frames[#Frames], Frames[#Frames] end local Low, High = 1, #Frames - 1 while Low <= High do local Mid = math.floor((Low + High) / 2) local A, B = Frames[Mid], Frames[Mid + 1] if TargetTime >= A.Time and TargetTime <= B.Time then return A, B end if TargetTime < A.Time then High = Mid - 1 else Low = Mid + 1 end end return Frames[1], Frames[1] end local Track = {Playing = true, Time = 0, Speed = Speed or 1, Length = Frames[#Frames].Time} local LastTick = os.clock() Track.Connection = RunService.PreSimulation:Connect(function() if not Track.Playing or not Model.Parent then return Track.Connection:Disconnect() end local Now = os.clock() local Dt = Now - LastTick LastTick = Now Track.Time += Dt * Track.Speed if Track.Time >= Track.Length then if Looped then Track.Time %= Track.Length else Track.Playing = false; return Track.Connection:Disconnect() end end local Prev, NextF = GetFramePair(Track.Time) local Delta = NextF.Time - Prev.Time local Alpha = (Delta > 0) and math.clamp((Track.Time - Prev.Time) / Delta, 0, 1) or 0 for JointName, Joint in Motors do if JointName == "HumanoidRootPart" then continue end local Cf1, Cf2 = Prev.Data[JointName], NextF.Data[JointName] if Cf1 and Cf2 then Joint.Transform = Cf1:Lerp(Cf2, Alpha) elseif Cf1 or Cf2 then Joint.Transform = Cf1 or Cf2 end end end) return Track end if not Character then Character = game:GetService("Players").LocalPlayer.Character or game:GetService("Players").LocalPlayer.CharacterAdded:Wait() end PlayAnim(AnimationData, Character, true, 1) ]=]
+			local ScriptTemplate = [=[local AnimationData = ]=] .. DataString .. [=[
+
+local RunService = game:GetService("RunService")
+local Character =  nil -- define ur character here
+
+local function PlayAnim(Data, Model, Looped, Speed)
+	local Frames = Data.Animation
+	if not Frames or #Frames == 0 then return end
+
+	local Motors = {}
+	for _, Object in Model:GetDescendants() do
+		local IsMotor = Object:IsA("Motor6D")
+		local IsConstraint = Object:IsA("AnimationConstraint")
+		if IsMotor or IsConstraint then
+			local TargetPart = IsMotor and Object.Part1 or (Object.Attachment1 and Object.Attachment1.Parent or Object.Part1)
+			if TargetPart then Motors[TargetPart.Name] = Object end
+			Motors[Object.Name] = Object
+		elseif Object:IsA("Bone") then
+			Motors[Object.Name] = Object
+		end
+	end
+
+	local IsR6 = Model:FindFirstChild("Torso") ~= nil
+	if IsR6 then
+		local R6Map = {
+			UpperTorso = Motors["Torso"], LowerTorso = Motors["Torso"], Head = Motors["Head"],
+			RightUpperArm = Motors["Right Arm"], RightLowerArm = Motors["Right Arm"], RightHand = Motors["Right Arm"],
+			LeftUpperArm = Motors["Left Arm"], LeftLowerArm = Motors["Left Arm"], LeftHand = Motors["Left Arm"],
+			RightUpperLeg = Motors["Right Leg"], RightLowerLeg = Motors["Right Leg"], RightFoot = Motors["Right Leg"],
+			LeftUpperLeg = Motors["Left Leg"], LeftLowerLeg = Motors["Left Leg"], LeftFoot = Motors["Left Leg"]
+		}
+		for Key, Joint in R6Map do
+			if not Motors[Key] then Motors[Key] = Joint end
+		end
+	end
+
+	local MappedCount = 0
+	for Name in Frames[1].Data do
+		if Motors[Name] and Name ~= "HumanoidRootPart" then MappedCount += 1 end
+	end
+	if MappedCount == 0 then return end
+
+	local Humanoid = Model:FindFirstChildOfClass("Humanoid")
+	if Humanoid then
+		local Animator = Humanoid:FindFirstChildOfClass("Animator")
+		if Animator then
+			for _, Track in Animator:GetPlayingAnimationTracks() do Track:Stop(0) end
+		end
+		local AnimateScript = Model:FindFirstChild("Animate")
+		if AnimateScript and AnimateScript:IsA("LocalScript") then AnimateScript.Enabled = false end
+	end
+
+	local function GetFramePair(TargetTime)
+		if #Frames == 1 or TargetTime <= Frames[1].Time then return Frames[1], Frames[1] end
+		if TargetTime >= Frames[#Frames].Time then return Frames[#Frames], Frames[#Frames] end
+		local Low, High = 1, #Frames - 1
+		while Low <= High do
+			local Mid = math.floor((Low + High) / 2)
+			local A, B = Frames[Mid], Frames[Mid + 1]
+			if TargetTime >= A.Time and TargetTime <= B.Time then return A, B end
+			if TargetTime < A.Time then High = Mid - 1 else Low = Mid + 1 end
+		end
+		return Frames[1], Frames[1]
+	end
+
+	local Track = {Playing = true, Time = 0, Speed = Speed or 1, Length = Frames[#Frames].Time}
+	local LastTick = os.clock()
+
+	Track.Connection = RunService.PreSimulation:Connect(function()
+		if not Track.Playing or not Model.Parent then return Track.Connection:Disconnect() end
+		local Now = os.clock()
+		local Dt = Now - LastTick
+		LastTick = Now
+
+		Track.Time += Dt * Track.Speed
+		if Track.Time >= Track.Length then
+			if Looped then Track.Time %= Track.Length else Track.Playing = false; return Track.Connection:Disconnect() end
+		end
+
+		local Prev, NextF = GetFramePair(Track.Time)
+		local Delta = NextF.Time - Prev.Time
+		local Alpha = (Delta > 0) and math.clamp((Track.Time - Prev.Time) / Delta, 0, 1) or 0
+
+		for JointName, Joint in Motors do
+			if JointName == "HumanoidRootPart" then continue end
+			local Cf1, Cf2 = Prev.Data[JointName], NextF.Data[JointName]
+			if Cf1 and Cf2 then
+				Joint.Transform = Cf1:Lerp(Cf2, Alpha)
+			elseif Cf1 or Cf2 then
+				Joint.Transform = Cf1 or Cf2
+			end
+		end
+	end)
+
+	return Track
+end
+
+if not Character then Character = game:GetService("Players").LocalPlayer.Character or  game:GetService("Players").LocalPlayer.CharacterAdded:Wait() end
+
+PlayAnim(AnimationData, Character, true, 1)
+]=]
 			env.setclipboard(ScriptTemplate)
 		end})
 
@@ -2179,9 +2306,8 @@ local getDescendants = function(obj)
 					indexName = ':GetService("'..className..'")'
 				end
 			elseif parObj == nil then
-				local getnil = "local getNil = function(name, class) for _, v in next, getnilinstances() do if v.ClassName == class and v.Name == name then return v end end end"
-				local gotnil = "\n\ngetNil(\"%s\", \"%s\")"
-				indexName = getnil .. gotnil:format(curObj.Name, className)
+				-- Despawned / nil-parented: no getNil snippet, just show the path from the nil root
+				indexName = "nil" .. indexName
 			end
 
 			path = indexName..path
@@ -2190,6 +2316,78 @@ local getDescendants = function(obj)
 
 		return path
 	end
+
+			Explorer.IdentifyClass = function()
+				local sList = selection.List
+				if #sList == 0 then return end
+
+				local blocks = {}
+				for i = 1, math.min(#sList, 25) do
+					local node = sList[i]
+					local obj = node.Obj
+					local okC, class = pcall(function() return obj.ClassName end)
+					if not okC then class = node.Class or "Unknown" end
+					local okN, name = pcall(function() return obj.Name end)
+					local info = API.Classes[class]
+
+					local chain, cur = {}, info
+					while cur do chain[#chain + 1] = cur.Name cur = cur.Superclass end
+
+					local tags = {}
+					if info and info.Tags then
+						for t in next, info.Tags do tags[#tags + 1] = tostring(t) end
+						table.sort(tags)
+					end
+
+					local okP, parent = pcall(function() return obj.Parent end)
+					local parentText
+					if not okP then parentText = "unreadable"
+					elseif parent == nil then parentText = "nil (despawned / not in game)"
+					else
+						local okPn, pn = pcall(function() return parent.Name .. " (" .. parent.ClassName .. ")" end)
+						parentText = okPn and pn or "unreadable"
+					end
+
+					blocks[#blocks + 1] = table.concat({
+						"Name: " .. (okN and tostring(name) or "?"),
+						"Class: " .. tostring(class),
+						"Inherits: " .. (#chain > 0 and table.concat(chain, " > ") or "unknown (not in API dump)"),
+						"Tags: " .. (#tags > 0 and table.concat(tags, ", ") or "none"),
+						"Parent: " .. parentText,
+					}, "\n")
+				end
+				if #sList > 25 then blocks[#blocks + 1] = "... and " .. (#sList - 25) .. " more" end
+
+				local win = Explorer.IdentifyWindow
+				if not win then
+					win = Lib.Window.new()
+					win.Resizable = true
+					win.Alignable = false
+					win:SetTitle("Identify Class")
+					win:Resize(340, 200)
+
+					local box = Instance.new("TextBox")
+					box.Size = UDim2.new(1, -12, 1, -12)
+					box.Position = UDim2.fromOffset(6, 6)
+					box.BackgroundTransparency = 1
+					box.ClearTextOnFocus = false
+					box.MultiLine = true
+					box.TextWrapped = true
+					box.Font = Enum.Font.SourceSans
+					box.TextSize = 14
+					box.TextColor3 = Settings.Theme.Text
+					box.TextXAlignment = Enum.TextXAlignment.Left
+					box.TextYAlignment = Enum.TextYAlignment.Top
+					pcall(function() box.TextEditable = false end)
+					box.Parent = win.GuiElems.Content
+
+					Explorer.IdentifyWindow = win
+					Explorer.IdentifyBox = box
+				end
+
+				Explorer.IdentifyBox.Text = table.concat(blocks, "\n\n")
+				win:Show()
+			end
 
 			Explorer.DefaultProps = {
 				["BasePart"] = {
@@ -2383,10 +2581,65 @@ local getDescendants = function(obj)
 		
 		-- spaces to 'and'
 		local formattedQuery = query:gsub("([^%s%|&%(%)])%s+([^%s%|&%(%)])", "%1 && %2")
-		formattedQuery = formattedQuery:gsub("\\."," "):gsub('".-"',function(str) return rep(" ",#str) end)
+		formattedQuery = formattedQuery:gsub("\\.","  "):gsub('".-"',function(str) return rep(" ",#str) end)
 		
 		local headers = {
-		    [ [[ local function cmpProp(obj, propPath, op, valStr) local s, v = pcall(function() local c = obj for _, p in ipairs(string.split(propPath, ".")) do c = c[p] end return c end) if not s or v == nil then return false end local valNum = tonumber(valStr) local vType = typeof(v) if vType == "boolean" then local b = valStr:lower() == "true" if op == "==" then return v == b elseif op == "~=" then return v ~= b end elseif vType == "string" then if op == "==" then return string.lower(v) == string.lower(valStr) elseif op == "~=" then return string.lower(v) ~= string.lower(valStr) end elseif vType == "EnumItem" then if op == "==" then return string.lower(v.Name) == string.lower(valStr) elseif op == "~=" then return string.lower(v.Name) ~= string.lower(valStr) end end if valNum and type(v) == "number" then if op == "==" then return v == valNum elseif op == "~=" then return v ~= valNum elseif op == ">" then return v > valNum elseif op == "<" then return v < valNum elseif op == ">=" then return v >= valNum elseif op == "<=" then return v <= valNum end end local coords = {} for x in valStr:gmatch("[%d%.]+") do table.insert(coords, tonumber(x)) end if vType == "Vector3" and #coords >= 3 then local target = Vector3.new(coords[1], coords[2], coords[3]) if op == "==" then return v == target elseif op == ">" then return v.X > target.X and v.Y > target.Y and v.Z > target.Z elseif op == "<" then return v.X < target.X and v.Y < target.Y and v.Z < target.Z end elseif vType == "Color3" and #coords >= 3 then local target = valStr:find("%.") and Color3.new(coords[1], coords[2], coords[3]) or Color3.fromRGB(coords[1], coords[2], coords[3]) if op == "==" then return v == target end end return false end local function matchAncestry(obj, path) local parts = string.split(path, ".") local curr = obj for i = #parts, 1, -1 do local p = parts[i] if p == "**" then return true end if not curr then return false end if p ~= "*" and string.lower(curr.Name) ~= string.lower(p) then return false end curr = curr.Parent end return true end ]] ] = true
+		    [ [[
+local function cmpProp(obj, propPath, op, valStr)
+    local s, v = pcall(function()
+        local c = obj
+        for _, p in ipairs(string.split(propPath, ".")) do c = c[p] end
+        return c
+    end)
+    if not s or v == nil then return false end
+    
+    local valNum = tonumber(valStr)
+    local vType = typeof(v)
+    
+    if vType == "boolean" then
+        local b = valStr:lower() == "true"
+        if op == "==" then return v == b elseif op == "~=" then return v ~= b end
+    elseif vType == "string" then
+        if op == "==" then return string.lower(v) == string.lower(valStr)
+        elseif op == "~=" then return string.lower(v) ~= string.lower(valStr) end
+    elseif vType == "EnumItem" then
+        if op == "==" then return string.lower(v.Name) == string.lower(valStr)
+        elseif op == "~=" then return string.lower(v.Name) ~= string.lower(valStr) end
+    end
+    
+    if valNum and type(v) == "number" then
+        if op == "==" then return v == valNum elseif op == "~=" then return v ~= valNum
+        elseif op == ">" then return v > valNum elseif op == "<" then return v < valNum
+        elseif op == ">=" then return v >= valNum elseif op == "<=" then return v <= valNum end
+    end
+    
+    local coords = {}
+    for x in valStr:gmatch("[%d%.]+") do table.insert(coords, tonumber(x)) end
+    if vType == "Vector3" and #coords >= 3 then
+        local target = Vector3.new(coords[1], coords[2], coords[3])
+        if op == "==" then return v == target
+        elseif op == ">" then return v.X > target.X and v.Y > target.Y and v.Z > target.Z
+        elseif op == "<" then return v.X < target.X and v.Y < target.Y and v.Z < target.Z end
+    elseif vType == "Color3" and #coords >= 3 then
+        local target = valStr:find("%.") and Color3.new(coords[1], coords[2], coords[3]) or Color3.fromRGB(coords[1], coords[2], coords[3])
+        if op == "==" then return v == target end
+    end
+    return false
+end
+
+local function matchAncestry(obj, path)
+    local parts = string.split(path, ".")
+    local curr = obj
+    for i = #parts, 1, -1 do
+        local p = parts[i]
+        if p == "**" then return true end
+        if not curr then return false end
+        if p ~= "*" and string.lower(curr.Name) ~= string.lower(p) then return false end
+        curr = curr.Parent
+    end
+    return true
+end
+]] ] = true
 		}
 		local objectDefs = {}
 		local setups = {}
@@ -2516,7 +2769,44 @@ local getDescendants = function(obj)
 		for setup,_ in next,setups do finalSetups = finalSetups..setup.."\n" end
 		for oDef,_ in next,objectDefs do finalObjectDefs = finalObjectDefs..oDef.."\n" end
 
-		local template = [[ local searchResults = searchResults local nodes = nodes local expandTable = Explorer.SearchExpanded local specResults = specResults local service = service local typeof = typeof local tonumber = tonumber %s local function search(root) %s local expandedpar = false for i = 1,#root do local node = root[i] local obj = node.Obj %s if %s then expandTable[node] = 0 searchResults[node] = true if not expandedpar then local parnode = node.Parent while parnode and (not searchResults[parnode] or expandTable[parnode] == 0) do expandTable[parnode] = true searchResults[parnode] = true parnode = parnode.Parent end expandedpar = true end end if #node > 0 then search(node) end end end return search]]
+		local template = [[
+local searchResults = searchResults
+local nodes = nodes
+local expandTable = Explorer.SearchExpanded
+local specResults = specResults
+local service = service
+local typeof = typeof
+local tonumber = tonumber
+
+%s
+local function search(root)	
+%s
+	
+	local expandedpar = false
+	for i = 1,#root do
+		local node = root[i]
+		local obj = node.Obj
+		
+%s
+		
+		if %s then
+			expandTable[node] = 0
+			searchResults[node] = true
+			if not expandedpar then
+				local parnode = node.Parent
+				while parnode and (not searchResults[parnode] or expandTable[parnode] == 0) do
+					expandTable[parnode] = true
+					searchResults[parnode] = true
+					parnode = parnode.Parent
+				end
+				expandedpar = true
+			end
+		end
+		
+		if #node > 0 then search(node) end
+	end
+end
+return search]]
 
 		local funcStr = template:format(finalHeaders,finalSetups,finalObjectDefs,finalPredicate)
 		local s,func = pcall(loadstring,funcStr)
@@ -2657,7 +2947,7 @@ local getDescendants = function(obj)
 			btn.BackgroundColor3 = Settings.Theme.Main1
 			btn.BorderSizePixel = 0
 			btn.TextColor3 = Settings.Theme.Text
-			btn.Text = " " .. text
+			btn.Text = "  " .. text
 			btn.TextXAlignment = Enum.TextXAlignment.Left
 			btn.Font = Enum.Font.SourceSans
 			btn.TextSize = 14
@@ -3226,7 +3516,11 @@ local function getParentOf(o) return o.Parent end
 		return {InitDeps = initDeps, InitAfterMain = initAfterMain, Main = main}
 	end,
 	Properties = function()
---[[ Properties App Module The main properties interface ]]
+--[[
+	Properties App Module
+	
+	The main properties interface
+]]
 
 		-- Common Locals
 		local Main,Lib,Apps,Settings -- Main Containers
@@ -5658,7 +5952,7 @@ CopyBtn.Icon.Image = (getcustomasset and isfile and isfile("DEX_REContinued/cont
 		local functions, function_count, data_base = {}, 0, {}
 		function functions:add_to_dump(str, indentation, new_line)
 			local new_line = new_line or true
-			dump = dump .. ("%s%s%s"):format(string.rep(" ", indentation), tostring(str), new_line and "\n" or "")
+			dump = dump .. ("%s%s%s"):format(string.rep("		", indentation), tostring(str), new_line and "\n" or "")
 		end
 		function functions:get_function_name(func)
 			local n = getinfo(func).name
@@ -6082,7 +6376,11 @@ end,
 
 
 	Lib = function()
---[[ Lib Module Container for functions and classes ]]
+--[[
+	Lib Module
+	
+	Container for functions and classes
+]]
 
 		-- Common Locals
 		local Main,Lib,Apps,Settings -- Main Containers
@@ -6321,11 +6619,11 @@ end,
 									end, 1)
 								end
 								-- elseif '?' == type then
-								-- print('? ' .. name .. ' // ' .. attrs .. '$$')
+								--	 print('?	' .. name .. ' // ' .. attrs .. '$$')
 								-- elseif '-' == type then
-								-- print('comment ' .. name .. ' // ' .. attrs .. '$$')
+								--	 print('comment	' .. name .. ' // ' .. attrs .. '$$')
 								-- else
-								-- print('o ' .. #p .. ' // ' .. name .. ' // ' .. attrs .. '$$')
+								--	 print('o	' .. #p .. ' // ' .. name .. ' // ' .. attrs .. '$$')
 							end
 						end)
 
@@ -7434,7 +7732,7 @@ local function stringify(root, pretty)
 	end
 
 	local sep = pretty and ',' or ', '
-	local pad = ' '
+	local pad = '    '
 
 	seen_tables[root] = true
 	local stack = {
@@ -7912,7 +8210,7 @@ local function format(code)
 	local nest_level = 0
 	local brackets = {}
 	local bp = 0
-	local indent_string = ' '
+	local indent_string = '    '
 
 	local function emit(str)
 		out_size = out_size + 1
@@ -8110,7 +8408,7 @@ end
 					local VargsStr = (S_Arity and type(IsVararg) == "boolean") and tostring(IsVararg) or "false"
 					local HashStr = Lib.GetHash(Fn)
 					local Ind = string.rep(" ", Indent)
-					return string.format("{\n%s line = %s,\n%s name = %q,\n%s numparams = %s,\n%s source = %q,\n%s vargs = %s,\n%s hash = %q\n%s}",
+					return string.format("{\n%s    line = %s,\n%s    name = %q,\n%s    numparams = %s,\n%s    source = %q,\n%s    vargs = %s,\n%s    hash = %q\n%s}",
 						Ind, LineStr, Ind, NameStr, Ind, ArityStr, Ind, SrcStr, Ind, VargsStr, Ind, HashStr, Ind)
 				end
 
@@ -8150,7 +8448,7 @@ end
 					InfoStr = InfoStr .. "Constants (" .. constCount .. "):\n"
 					if S_Const and type(Constants) == "table" then
 						for i, v in next, Constants do
-							InfoStr = InfoStr .. " [" .. i .. "] = " .. FormatValue(v) .. "\n"
+							InfoStr = InfoStr .. "   [" .. i .. "] = " .. FormatValue(v) .. "\n"
 						end
 					end
 					
@@ -8168,7 +8466,7 @@ end
 							else
 								ValDisp = FormatValue(v)
 							end
-							InfoStr = InfoStr .. " [" .. i .. "] = " .. ValDisp .. "\n"
+							InfoStr = InfoStr .. "   [" .. i .. "] = " .. ValDisp .. "\n"
 						end
 					end
 					
@@ -8180,7 +8478,7 @@ end
 					InfoStr = InfoStr .. "\nProtos (" .. protosCount .. "):\n"
 					if S_Protos and type(Protos) == "table" then
 						for i, v in next, Protos do
-							InfoStr = InfoStr .. " [" .. i .. "] = " .. FormatFunctionDetails(v, 3) .. "\n"
+							InfoStr = InfoStr .. "   [" .. i .. "] = " .. FormatFunctionDetails(v, 3) .. "\n"
 						end
 					end
 				end
@@ -9419,7 +9717,13 @@ end
 					--leftSide.Frame.Visible = (#leftSide.Windows > 0)
 					--rightSide.Frame.Visible = (#rightSide.Windows > 0)
 
-			--[[if #leftSide.Windows > 0 and leftSide.Frame.Position == UDim2.new(0,-leftSide.Width-5,0,0) then leftSide.Frame:TweenPosition(UDim2.new(0,0,0,0),Enum.EasingDirection.Out,Enum.EasingStyle.Quad,0.3,true) elseif #leftSide.Windows == 0 and leftSide.Frame.Position == UDim2.new(0,0,0,0) then leftSide.Frame:TweenPosition(UDim2.new(0,-leftSide.Width-5,0,0),Enum.EasingDirection.Out,Enum.EasingStyle.Quad,0.3,true) end local rightTweenPos = (#rightSide.Windows == 0 and UDim2.new(1,5,0,0) or UDim2.new(1,-rightSide.Width,0,0)) rightSide.Frame:TweenPosition(rightTweenPos,Enum.EasingDirection.Out,Enum.EasingStyle.Quad,0.3,true)]]
+			--[[if #leftSide.Windows > 0 and leftSide.Frame.Position == UDim2.new(0,-leftSide.Width-5,0,0) then
+				leftSide.Frame:TweenPosition(UDim2.new(0,0,0,0),Enum.EasingDirection.Out,Enum.EasingStyle.Quad,0.3,true)
+			elseif #leftSide.Windows == 0 and leftSide.Frame.Position == UDim2.new(0,0,0,0) then
+				leftSide.Frame:TweenPosition(UDim2.new(0,-leftSide.Width-5,0,0),Enum.EasingDirection.Out,Enum.EasingStyle.Quad,0.3,true)
+			end
+			local rightTweenPos = (#rightSide.Windows == 0 and UDim2.new(1,5,0,0) or UDim2.new(1,-rightSide.Width,0,0))
+			rightSide.Frame:TweenPosition(rightTweenPos,Enum.EasingDirection.Out,Enum.EasingStyle.Quad,0.3,true)]]
 					local leftHidden = #leftSide.Windows == 0 or leftSide.Hidden
 					local rightHidden = #rightSide.Windows == 0 or rightSide.Hidden
 					local leftPos = (leftHidden and UDim2.new(0,-leftSide.Width-10,0,0) or UDim2.new(0,0,0,0))
@@ -9651,7 +9955,10 @@ end
 						count = count + 1
 					end
 
-			--[[local leftTweenPos = (#leftSide.Windows == 0 and UDim2.new(0,-leftSide.Width-5,0,0) or UDim2.new(0,0,0,0)) leftSide.Frame:TweenPosition(leftTweenPos,Enum.EasingDirection.Out,Enum.EasingStyle.Quad,0.3,true) local rightTweenPos = (#rightSide.Windows == 0 and UDim2.new(1,5,0,0) or UDim2.new(1,-rightSide.Width,0,0)) rightSide.Frame:TweenPosition(rightTweenPos,Enum.EasingDirection.Out,Enum.EasingStyle.Quad,0.3,true)]]
+			--[[local leftTweenPos = (#leftSide.Windows == 0 and UDim2.new(0,-leftSide.Width-5,0,0) or UDim2.new(0,0,0,0))
+			leftSide.Frame:TweenPosition(leftTweenPos,Enum.EasingDirection.Out,Enum.EasingStyle.Quad,0.3,true)
+			local rightTweenPos = (#rightSide.Windows == 0 and UDim2.new(1,5,0,0) or UDim2.new(1,-rightSide.Width,0,0))
+			rightSide.Frame:TweenPosition(rightTweenPos,Enum.EasingDirection.Out,Enum.EasingStyle.Quad,0.3,true)]]
 				end
 
 				funcs.SetMinimized = function(self,set,mode)
@@ -11782,7 +12089,7 @@ end
 
 		funcs.PreHighlight = function(self)
 			local start = tick()
-			local text = self.Text:gsub("\\\\"," ")
+			local text = self.Text:gsub("\\\\","  ")
 			--print("BACKSLASH SUB",tick()-start)
 			local textLen = #text
 			local found = {}
@@ -12212,7 +12519,7 @@ end
 		funcs.ConvertText = function(self,text,toEditor)
 			if toEditor then
 				--return text:gsub("\t",(" %s%s "):format(tabSub,tabSub))
-				return text:gsub("\t"," ") -- Fixed unknown unicode showing when pressing TAB
+				return text:gsub("\t","    ") -- Fixed unknown unicode showing when pressing TAB
 			else
 				return text:gsub((" %s%s "):format(tabSub,tabSub),"\t")
 			end
@@ -12742,7 +13049,21 @@ end
 			}
 	
 			-- New:
-			--[[checkbox.Activated:Connect(function() if Lib.CheckMouseInGui(checkbox) then if self.Style == 0 then ripple(ripples_container, self.Disabled and self.Colors.Disabled or self.Colors.Primary) end if not self.Disabled then self:SetState(not self.Toggled,true) else self:Paint() end self.OnInput:Fire() end end)]]
+			--[[checkbox.Activated:Connect(function()
+				if Lib.CheckMouseInGui(checkbox) then
+					if self.Style == 0 then
+						ripple(ripples_container, self.Disabled and self.Colors.Disabled or self.Colors.Primary)
+					end
+
+					if not self.Disabled then
+						self:SetState(not self.Toggled,true)
+					else
+						self:Paint()
+					end
+
+					self.OnInput:Fire()
+				end
+			end)]]
 			
 			-- Best input compatibility:
 			checkbox.MouseButton1Up:Connect(function()
@@ -12762,7 +13083,30 @@ end
 			end)
 
 			-- Old:
-			--[[checkbox.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 then local release release = service.UserInputService.InputEnded:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 then release:Disconnect() if Lib.CheckMouseInGui(checkbox) then if self.Style == 0 then ripple(ripples_container, self.Disabled and self.Colors.Disabled or self.Colors.Primary) end if not self.Disabled then self:SetState(not self.Toggled,true) else self:Paint() end self.OnInput:Fire() end end end) end end)]]
+			--[[checkbox.InputBegan:Connect(function(i)
+				if i.UserInputType == Enum.UserInputType.MouseButton1 then
+					local release
+					release = service.UserInputService.InputEnded:Connect(function(input)
+						if input.UserInputType == Enum.UserInputType.MouseButton1 then
+							release:Disconnect()
+
+							if Lib.CheckMouseInGui(checkbox) then
+								if self.Style == 0 then
+									ripple(ripples_container, self.Disabled and self.Colors.Disabled or self.Colors.Primary)
+								end
+
+								if not self.Disabled then
+									self:SetState(not self.Toggled,true)
+								else
+									self:Paint()
+								end
+								
+								self.OnInput:Fire()
+							end
+						end
+					end)
+				end
+			end)]]
 
 			self:Paint()
 		end
@@ -13358,7 +13702,17 @@ end
 				end)
 			end
 
-			--[[local function UpdateBox(TextBox, Value, IsHSV, ...) local number = tonumber(TextBox.Text) if number then number = math.clamp(math.floor(number), 0, Value) / Value local HSV = Color3.fromHSV(func(number)) red, green, blue = HSV.R, HSV.G, HSV.B TextBox.Text = tostring(number):sub(4) updateColor(IsHSV) end end]]
+			--[[local function UpdateBox(TextBox, Value, IsHSV, ...)
+				local number = tonumber(TextBox.Text)
+				if number then
+					number = math.clamp(math.floor(number), 0, Value) / Value
+					local HSV = Color3.fromHSV(func(number))
+					red, green, blue = HSV.R, HSV.G, HSV.B
+					
+					TextBox.Text = tostring(number):sub(4)
+					updateColor(IsHSV)
+				end
+			end]]
 
 			local function updateHue(str)
 				local num = tonumber(str)
@@ -14753,7 +15107,9 @@ end
 		return {InitDeps = initDeps, InitAfterMain = initAfterMain, Main = main}
 	end,
 	Console = function()
---[[ Console Module ]]
+--[[
+	Console Module
+]]
 		-- Common Locals
 		local Main,Lib,Apps,Settings -- Main Containers
 		local Explorer, Properties, ScriptViewer, ModelViewer, Notebook -- Major Apps
@@ -15525,18 +15881,18 @@ end
 						end
 					end
 
-					unformattedText = os.date("%H:%M:%S")..' '..msg
+					unformattedText = os.date("%H:%M:%S")..'   '..msg
 					if msgtype == Enum.MessageType.MessageOutput then
-						formattedText = os.date("%H:%M:%S")..' <font color="rgb(204, 204, 204)">'..msg..'</font>'
+						formattedText = os.date("%H:%M:%S")..'   <font color="rgb(204, 204, 204)">'..msg..'</font>'
 						newOutputText.Text = formattedText
 					elseif msgtype == Enum.MessageType.MessageWarning then
-						formattedText = os.date("%H:%M:%S")..' <b><font color="rgb(255, 142, 60)">'..msg..'</font></b>'
+						formattedText = os.date("%H:%M:%S")..'   <b><font color="rgb(255, 142, 60)">'..msg..'</font></b>'
 						newOutputText.Text = formattedText
 					elseif msgtype == Enum.MessageType.MessageError then
-						formattedText = os.date("%H:%M:%S")..' <b><font color="rgb(255, 68, 68)">'..msg..'</font></b>'
+						formattedText = os.date("%H:%M:%S")..'   <b><font color="rgb(255, 68, 68)">'..msg..'</font></b>'
 						newOutputText.Text = formattedText
 					elseif msgtype == Enum.MessageType.MessageInfo then
-						formattedText = os.date("%H:%M:%S")..' <font color="rgb(128, 215, 255)">'..msg..'</font>'
+						formattedText = os.date("%H:%M:%S")..'   <font color="rgb(128, 215, 255)">'..msg..'</font>'
 						newOutputText.Text = formattedText
 					end
 
@@ -15570,7 +15926,7 @@ end
 
 				Console.CommandLine.ScrollingFrame.TextBox:GetPropertyChangedSignal("Text"):Connect(function()
 
-					local oneliner = string.gsub(Console.CommandLine.ScrollingFrame.TextBox.Text, "\n", " ")
+					local oneliner = string.gsub(Console.CommandLine.ScrollingFrame.TextBox.Text, "\n", "    ")
 					Console.CommandLine.ScrollingFrame.TextBox.Text = oneliner
 
 					Console.CommandLine.ScrollingFrame.Highlight.Text = SyntaxHighlightingModule.run(Console.CommandLine.ScrollingFrame.TextBox.Text)
@@ -15593,7 +15949,9 @@ end
 	end,
 
 	SaveInstance = function()
---[[ Save Instance App Module ]]
+--[[
+	Save Instance App Module
+]]
 		local Main,Lib,Apps,Settings
 		local Explorer, Properties, ScriptViewer, SaveInstance, Notebook
 		local API,RMD,env,service,plr,create,createSimple
@@ -16498,7 +16856,11 @@ end
 	end,
 
 ["ThreadExplorer"] = function()
---[[ Thread Explorer App Module Actor scripts dont show up?? ALso shitsploits wont work, use ANYTHING except for xeno and solara ]]
+--[[
+	Thread Explorer App Module
+	
+	Actor scripts dont show up?? ALso shitsploits wont work, use ANYTHING except for xeno and solara
+]]
 
 local Main,Lib,Apps,Settings
 local Explorer, Properties, ScriptViewer, ThreadExplorer, Notebook
@@ -16628,7 +16990,17 @@ local function main()
 
 -- local hash = env.getfunctionhash(f)
 
-env.setclipboard([[local function findfunc(str) for i,v in next, getgc() do if type(v) == 'function' then if tostring(v):find(str) then return v end end end end local func = findfunc("]] .. tostring(F) .. [[")]])
+env.setclipboard([[local function findfunc(str)
+    for i,v in next, getgc() do
+        if type(v) == 'function' then
+            if tostring(v):find(str) then
+                return v
+            end
+        end
+    end
+end
+
+local func = findfunc("]] .. tostring(F) .. [[")]])
 
 end})
 				end
@@ -16757,7 +17129,9 @@ return {InitDeps = initDeps, InitAfterMain = initAfterMain, Main = main}
 end,
 
 ["EnvExplorer"] = function()
---[[ Environment Explorer ]]
+--[[
+	Environment Explorer
+]]
 local Main, Lib, Apps, Settings
 local Explorer, Properties, ScriptViewer, EnvExplorer
 
@@ -16792,8 +17166,8 @@ local function MainFunc()
 	local function SerializeData(Data, Depth, Seen)
 		Depth = Depth or 1
 		Seen = Seen or {}
-		local Indent = string.rep(" ", Depth)
-		local PrevIndent = string.rep(" ", Depth - 1)
+		local Indent = string.rep("    ", Depth)
+		local PrevIndent = string.rep("    ", Depth - 1)
 		
 		local DataType = typeof(Data)
 		
@@ -16814,7 +17188,7 @@ local function MainFunc()
 			local InfoArity, InfoVargs = pcall(debug.info, Data, "a")
 			if not InfoArity then InfoArity = 0; InfoVargs = false end
 			
-			return string.format("function()\n%s--[[\n%s info = {\n%s source = %q,\n%s line = %d,\n%s what = %q,\n%s name = %q,\n%s numparams = %d,\n%s vargs = %s\n%s }\n%s]]\n%send",
+			return string.format("function()\n%s--[[\n%s    info = {\n%s        source = %q,\n%s        line = %d,\n%s        what = %q,\n%s        name = %q,\n%s        numparams = %d,\n%s        vargs = %s\n%s    }\n%s]]\n%send",
 				Indent, Indent, Indent, InfoSrc, Indent, InfoLine, Indent, InfoWhat, Indent, InfoName, Indent, InfoArity, Indent, tostring(InfoVargs), Indent, PrevIndent)
 		elseif DataType == "table" then
 			if Seen[Data] then return '"*** cycle table reference detected ***"' end
@@ -16926,7 +17300,20 @@ local function MainFunc()
 							local ScrPath = Explorer.GetInstancePath(Scr)
 							env.setclipboard("local func = getsenv(" .. ScrPath .. ")[\"" .. Name .. "\"]")
 						else
-							local Template = [[-- Generated with DEX Recontinued by Tesker103 -- https://github.com/Tesker-103/DexRecontinued local function findfunc(str) for i,v in next, getgc() do if type(v) == 'function' then if tostring(v):find(str) then return v end end end end local func = findfunc("]] .. tostring(ObjRef) .. [[")]]
+							local Template = [[-- Generated with DEX Recontinued by Tesker103
+-- https://github.com/Tesker-103/DexRecontinued
+
+local function findfunc(str)
+    for i,v in next, getgc() do
+        if type(v) == 'function' then
+            if tostring(v):find(str) then
+                return v
+            end
+        end
+    end
+end
+
+local func = findfunc("]] .. tostring(ObjRef) .. [[")]]
 							env.setclipboard(Template)
 						end
 					end})
@@ -16953,10 +17340,25 @@ local function MainFunc()
 							local ScrPath = Explorer.GetInstancePath(Scr)
 							TargetPath = "getsenv(" .. ScrPath .. ")[\"" .. Name .. "\"]"
 						else
-							TargetPath = [[(function() for i,v in next, getgc() do if type(v) == 'function' and getfunctionhash(v) == ']] .. Lib.GetHash(ObjRef) .. [[' then return v end end end)()]]
+							TargetPath = [[(function()
+    for i,v in next, getgc() do
+        if type(v) == 'function' and getfunctionhash(v) == ']] .. Lib.GetHash(ObjRef) .. [[' then
+            return v
+        end
+    end
+end)()]]
 						end
 						
-						local HookTemplate = string.format([[-- Generated with DEX Recontinued by Tesker103 -- https://github.com/Tesker-103/DexRecontinued local TargetFunc = %s local old; old = hookfunction(TargetFunc, function(...) -- Your hook logic here return old(...) end) ]], TargetPath)
+						local HookTemplate = string.format([[-- Generated with DEX Recontinued by Tesker103
+-- https://github.com/Tesker-103/DexRecontinued
+
+local TargetFunc = %s
+
+local old; old = hookfunction(TargetFunc, function(...)
+    -- Your hook logic here
+    return old(...)
+end)
+]], TargetPath)
 						HookCodeFrame:SetText(HookTemplate)
 						HookWindow:Show()
 					end})
@@ -17263,7 +17665,9 @@ return {InitDeps = InitDeps, InitAfterMain = InitAfterMain, Main = MainFunc}
 end,
 
 ["DataExplorer"] = function()
---[[ Data Explorer App Module ]]
+--[[
+	Data Explorer App Module
+]]
 local Main, Lib, Apps, Settings
 local Explorer, Properties, ScriptViewer, EnvExplorer, DataExplorer
 
@@ -17408,7 +17812,7 @@ local function MainFunc()
 			HeaderBtn.Size = UDim2.new(1, 0, 0, 25)
 			HeaderBtn.BackgroundColor3 = Settings.Theme.Main2
 			HeaderBtn.BorderSizePixel = 0
-			HeaderBtn.Text = " " .. tostring(Result.Name) .. " [" .. Result.Type .. "]"
+			HeaderBtn.Text = "  " .. tostring(Result.Name) .. " [" .. Result.Type .. "]"
 			HeaderBtn.TextColor3 = Settings.Theme.Text
 			HeaderBtn.Font = Enum.Font.SourceSansBold
 			HeaderBtn.TextSize = 14
@@ -17431,7 +17835,20 @@ local function MainFunc()
 					FuncContextMenu:Add({Name = "Copy Function as Script", OnClick = function()
 						if not env.setclipboard then return end
 						local Target = DataExplorer.SelectedResult.Ref
-						local Template = [[-- Generated with DEX Recontinued by Tesker103 -- https://github.com/Tesker-103/DexRecontinued local function findfunc(str) for i,v in next, getgc() do if type(v) == 'function' then if tostring(v):find(str) then return v end end end end local func = findfunc("]] .. tostring(Target) .. [[")]]
+						local Template = [[-- Generated with DEX Recontinued by Tesker103
+-- https://github.com/Tesker-103/DexRecontinued
+
+local function findfunc(str)
+    for i,v in next, getgc() do
+        if type(v) == 'function' then
+            if tostring(v):find(str) then
+                return v
+            end
+        end
+    end
+end
+
+local func = findfunc("]] .. tostring(Target) .. [[")]]
 						env.setclipboard(Template)
 					end})
 					
@@ -17546,7 +17963,7 @@ local function MainFunc()
 				
 				local DisplayName = Match.ValueName and ("[" .. tostring(Match.ValueName) .. "] ") or ""
 				pcall(function()
-					MatchBtn.Text = " " .. DisplayVal .. " " .. DisplayName .. "(" .. Match.ValueType .. ") - " .. Match.LocationType .. " " .. tostring(Match.Index)
+					MatchBtn.Text = "    " .. DisplayVal .. " " .. DisplayName .. "(" .. Match.ValueType .. ") - " .. Match.LocationType .. " " .. tostring(Match.Index)
 				end)
 
 				MatchBtn.MouseEnter:Connect(function() MatchBtn.BackgroundColor3 = Settings.Theme.ButtonHover end)
@@ -17848,7 +18265,20 @@ end
 		FuncContextMenu:Add({Name = "Copy Function as Script", OnClick = function() 
 			if not env.setclipboard then return end
 			local Target = DataExplorer.SelectedResult.Ref
-			local Template = [[-- Generated with DEX Recontinued by Tesker103 -- https://github.com/Tesker-103/DexRecontinued local function findfunc(str) for i,v in next, getgc() do if type(v) == 'function' then if tostring(v):find(str) then return v end end end end local func = findfunc("]] .. tostring(Target) .. [[")]]
+			local Template = [[-- Generated with DEX Recontinued by Tesker103
+-- https://github.com/Tesker-103/DexRecontinued
+
+local function findfunc(str)
+    for i,v in next, getgc() do
+        if type(v) == 'function' then
+            if tostring(v):find(str) then
+                return v
+            end
+        end
+    end
+end
+
+local func = findfunc("]] .. tostring(Target) .. [[")]]
 			env.setclipboard(Template)
 		end})
 		
@@ -17929,7 +18359,18 @@ end
 		TableContextMenu:Add({Name = "Copy Table as Script", OnClick = function() 
 			if not env.setclipboard then return end
 			local Target = DataExplorer.SelectedResult.Ref
-			local Template = [[-- Generated with DEX Recontinued by Tesker103 -- https://github.com/Tesker-103/DexRecontinued local function findtable() for i,v in next, getgc() do if type(v) == 'table' and tostring(v) == ']] .. tostring(Target) .. [[' then return v end end end local tbl = findtable()]]
+			local Template = [[-- Generated with DEX Recontinued by Tesker103
+-- https://github.com/Tesker-103/DexRecontinued
+
+local function findtable()
+    for i,v in next, getgc() do
+        if type(v) == 'table' and tostring(v) == ']] .. tostring(Target) .. [[' then
+            return v
+        end
+    end
+end
+
+local tbl = findtable()]]
 			env.setclipboard(Template)
 		end})
 
@@ -17973,9 +18414,32 @@ end
 			
 			if Match.LocationType == "Table Index" or string.find(Match.LocationType, "Upvalue Table") then
 				local IdxStr = tonumber(Match.Index) and Match.Index or "'" .. Match.Index .. "'"
-				Template = [[-- Generated with DEX Recontinued by Tesker103 -- https://github.com/Tesker-103/DexRecontinued local function modifytable() for i,v in next, getgc(true) do if type(v) == 'table' and rawget(v, ]] .. IdxStr .. [[) ~= nil then rawset(v, ]] .. IdxStr .. [[, NEW_VALUE_HERE) end end end modifytable()]]
+				Template = [[-- Generated with DEX Recontinued by Tesker103
+-- https://github.com/Tesker-103/DexRecontinued
+
+local function modifytable()
+    for i,v in next, getgc(true) do
+        if type(v) == 'table' and rawget(v, ]] .. IdxStr .. [[) ~= nil then
+            rawset(v, ]] .. IdxStr .. [[, NEW_VALUE_HERE)
+        end
+    end
+end
+
+modifytable()]]
 			elseif Result.Type == "Function" then
-				Template = [[-- Generated with DEX Recontinued by Tesker103 -- https://github.com/Tesker-103/DexRecontinued local function findfunc(str) for i,v in next, getgc() do if type(v) == 'function' and getfunctionhash(v) == str then return v end end end local func = findfunc("]] .. env.getfunctionhash(Result.Ref) .. [[") ]]
+				Template = [[-- Generated with DEX Recontinued by Tesker103
+-- https://github.com/Tesker-103/DexRecontinued
+
+local function findfunc(str)
+    for i,v in next, getgc() do
+        if type(v) == 'function' and getfunctionhash(v) == str then
+            return v
+        end
+    end
+end
+
+local func = findfunc("]] .. env.getfunctionhash(Result.Ref) .. [[")
+]]
 				if Match.LocationType == "Constant" then
 					Template = Template .. "debug.setconstant(func, " .. Match.Index .. ", NEW_VALUE_HERE)"
 				elseif Match.LocationType == "Upvalue" then
@@ -18111,7 +18575,9 @@ return {InitDeps = InitDeps, InitAfterMain = InitAfterMain, Main = MainFunc}
 end,
 
 ["DebugExplorer"] = function()
---[[ Debug Explorer App Module ]]
+--[[
+	Debug Explorer App Module
+]]
 local Main, Lib, Apps, Settings
 local Explorer, Properties, ScriptViewer, EnvExplorer, DebugExplorer
 local API, RMD, env, service, plr, create, createSimple
@@ -18520,7 +18986,22 @@ local DebugExplorer = {}
 				FuncContextMenu:Clear()
 				FuncContextMenu:Add({Name = "Hook Method", OnClick = function() 
 					local TargetPath = Explorer.GetInstancePath(Target)
-					local Template = string.format([[-- Generated with DEX Recontinued by Tesker103 -- https://github.com/Tesker-103/DexRecontinued local Inst = %s local compare = compareinstances or rawequal local o; o = hookfunction(getrawmetatable(game).__namecall, newcclosure(function(self, ...) local method = getnamecallmethod() if not checkcaller() and compare(self, Inst) and method == '%s' then -- Your logic here return o(self, ...) end return o(self, ...) end))]], TargetPath, Name)
+					local Template = string.format([[-- Generated with DEX Recontinued by Tesker103
+-- https://github.com/Tesker-103/DexRecontinued
+
+local Inst = %s
+local compare = compareinstances or rawequal
+
+local o; o = hookfunction(getrawmetatable(game).__namecall, newcclosure(function(self, ...)
+    local method = getnamecallmethod()
+
+    if not checkcaller() and compare(self, Inst) and method == '%s' then
+        -- Your logic here
+        return o(self, ...)
+    end
+
+    return o(self, ...)
+end))]], TargetPath, Name)
 					HookCodeFrame:SetText(Template)
 					HookWindow:SetTitle("Hooking Method: " .. Name)
 					HookWindow:Show()
@@ -18531,7 +19012,24 @@ local DebugExplorer = {}
 						UnhookMember(Target, Name)
 					else
 						local TargetPath = Explorer.GetInstancePath(Target)
-						local Code = string.format([[-- Generated with DEX Recontinued by Tesker103 -- https://github.com/Tesker-103/DexRecontinued local Inst = %s local compare = compareinstances or rawequal local o; o = hookfunction(getrawmetatable(game).__namecall, newcclosure(function(self, ...) local method = getnamecallmethod() if not checkcaller() and compare(self, Inst) and method == '%s' then return nil end return o(self, ...) end)) local o2; o2 = hookfunction(Inst.%s, newcclosure(function(self, ...) if not checkcaller() and compare(self, Inst) then return nil end return o2(self, ...) end))]], TargetPath, Name, Name)
+						local Code = string.format([[-- Generated with DEX Recontinued by Tesker103
+-- https://github.com/Tesker-103/DexRecontinued
+
+local Inst = %s
+local compare = compareinstances or rawequal
+local o; o = hookfunction(getrawmetatable(game).__namecall, newcclosure(function(self, ...)
+    local method = getnamecallmethod()
+    if not checkcaller() and compare(self, Inst) and method == '%s' then
+        return nil
+    end
+    return o(self, ...)
+end))
+local o2; o2 = hookfunction(Inst.%s, newcclosure(function(self, ...)
+    if not checkcaller() and compare(self, Inst) then
+        return nil
+    end
+    return o2(self, ...)
+end))]], TargetPath, Name, Name)
 						ApplyInstantHook("Blocked", Code)
 					end
 					DebugExplorer.Refresh()
@@ -18559,7 +19057,22 @@ local DebugExplorer = {}
 				PropContextMenu:Clear()
 				PropContextMenu:Add({Name = "Hook Access", OnClick = function() 
 					local TargetPath = Explorer.GetInstancePath(Target)
-					local Template = string.format([[-- Generated with DEX Recontinued by Tesker103 -- https://github.com/Tesker-103/DexRecontinued local Inst = %s local compare = compareinstances or rawequal local o; o = hookfunction(getrawmetatable(game).__index, newcclosure(function(...) local self, arg = ... if not checkcaller() and compare(self, Inst) and arg == '%s' then -- Your logic here return o(...) end return o(...) end))]], TargetPath, Name)
+					local Template = string.format([[-- Generated with DEX Recontinued by Tesker103
+-- https://github.com/Tesker-103/DexRecontinued
+
+local Inst = %s
+local compare = compareinstances or rawequal
+
+local o; o = hookfunction(getrawmetatable(game).__index, newcclosure(function(...)
+    local self, arg = ...
+
+    if not checkcaller() and compare(self, Inst) and arg == '%s' then
+        -- Your logic here
+        return o(...)
+    end
+
+    return o(...)
+end))]], TargetPath, Name)
 					HookCodeFrame:SetText(Template)
 					HookWindow:SetTitle("Hooking Property: " .. Name)
 					HookWindow:Show()
@@ -18570,7 +19083,19 @@ local DebugExplorer = {}
 						UnhookMember(Target, Name)
 					else
 						local TargetPath = Explorer.GetInstancePath(Target)
-						local Code = string.format([[-- Generated with DEX Recontinued by Tesker103 -- https://github.com/Tesker-103/DexRecontinued local Inst = %s local compare = compareinstances or rawequal local o; o = hookfunction(getrawmetatable(game).__index, newcclosure(function(...) local self, arg = ... if not checkcaller() and compare(self, Inst) and arg == '%s' then return nil end return o(...) end))]], TargetPath, Name)
+						local Code = string.format([[-- Generated with DEX Recontinued by Tesker103
+-- https://github.com/Tesker-103/DexRecontinued
+
+local Inst = %s
+local compare = compareinstances or rawequal
+local o; o = hookfunction(getrawmetatable(game).__index, newcclosure(function(...)
+    local self, arg = ...
+
+    if not checkcaller() and compare(self, Inst) and arg == '%s' then
+        return nil
+    end
+    return o(...)
+end))]], TargetPath, Name)
 						ApplyInstantHook("Blocked", Code)
 					end
 					DebugExplorer.Refresh()
@@ -18964,7 +19489,7 @@ local DebugExplorer = {}
 									if Lib.ViewFunctionDetail then Lib.ViewFunctionDetail(C_Func, "ConnectedFunction", Lib.GetHash(C_Func)) end
 								end})
 								ConnFuncContextMenu:Add({Name = "Copy Func As Script", OnClick = function() 
-									if env.setclipboard then env.setclipboard("-- Generated with DEX Recontinued\nlocal function findfunc(str)\n for i,v in next, getgc() do\n if type(v) == 'function' and tostring(v) == str then return v end\n end\nend\nlocal func = findfunc(\"" .. tostring(C_Func) .. "\")") end
+									if env.setclipboard then env.setclipboard("-- Generated with DEX Recontinued\nlocal function findfunc(str)\n    for i,v in next, getgc() do\n        if type(v) == 'function' and tostring(v) == str then return v end\n    end\nend\nlocal func = findfunc(\"" .. tostring(C_Func) .. "\")") end
 								end})
 								
 								local IsHookedFunc = DebugExplorer.HookedFunctions[FuncId]
@@ -18983,7 +19508,23 @@ local DebugExplorer = {}
 										DebugExplorer.Refresh()
 									else
 										local FuncStrCode = tostring(C_Func)
-										local Template = string.format([[local function findfunc(str, addr) for i,v in next, getgc() do if type(v) == 'function' then if not iscclosure(v) and getfunctionhash(v) == str then return v end end for i,v in next, getgc() do if type(v) == 'function' and tostring(v) == addr then return v end end end local target = findfunc('%s', '%s') local o; o = hookfunction(target, function(...) -- Logic here return o(...) end)]], FuncHash, FuncStrCode)
+										local Template = string.format([[local function findfunc(str, addr)
+    for i,v in next, getgc() do
+        if type(v) == 'function' then
+            if not iscclosure(v) and getfunctionhash(v) == str then
+		return v
+            end
+    end
+    for i,v in next, getgc() do
+        if type(v) == 'function' and tostring(v) == addr then return v end
+    end
+end
+local target = findfunc('%s', '%s')
+
+local o; o = hookfunction(target, function(...)
+    -- Logic here
+    return o(...)
+end)]], FuncHash, FuncStrCode)
 										HookCodeFrame:SetText(Template)
 										HookWindow:SetTitle("Hooking Connected Function")
 										HookWindow:Show()
@@ -19290,7 +19831,17 @@ local DebugExplorer = {}
 		FuncContextMenu:Add({Name = "Hook Method", OnClick = function() 
 			local Mem = DebugExplorer.SelectedMember
 			local TargetPath = Explorer.GetInstancePath(Mem.Target)
-			local Template = string.format([[-- Generated with DEX Recontinued by Tesker103 local Inst = %s local compare = compareinstances or rawequal local o; o = hookfunction(getrawmetatable(game).__namecall, newcclosure(function(self, ...) local method = getnamecallmethod() if not checkcaller() and compare(self, Inst) and method == '%s' then -- Your logic here end return o(self, ...) end))]], TargetPath, Mem.Name)
+			local Template = string.format([[-- Generated with DEX Recontinued by Tesker103
+local Inst = %s
+local compare = compareinstances or rawequal
+
+local o; o = hookfunction(getrawmetatable(game).__namecall, newcclosure(function(self, ...)
+    local method = getnamecallmethod()
+    if not checkcaller() and compare(self, Inst) and method == '%s' then
+        -- Your logic here
+    end
+    return o(self, ...)
+end))]], TargetPath, Mem.Name)
 			HookCodeFrame:SetText(Template)
 			HookWindow:SetTitle("Hooking Method: " .. Mem.Name)
 			HookWindow:Show()
@@ -19299,14 +19850,39 @@ local DebugExplorer = {}
 		FuncContextMenu:Add({Name = "Block Access", OnClick = function() 
 			local Mem = DebugExplorer.SelectedMember
 			local TargetPath = Explorer.GetInstancePath(Mem.Target)
-			local Code = string.format([[-- Generated with DEX Recontinued by Tesker103 local Inst = %s local compare = compareinstances or rawequal local o; o = hookfunction(getrawmetatable(game).__namecall, newcclosure(function(self, ...) local method = getnamecallmethod() if not checkcaller() and compare(self, Inst) and method == '%s' then return nil end return o(self, ...) end)) local o2; o2 = hookfunction(Inst.%s, newcclosure(function(self, ...) if not checkcaller() and compare(self, Inst) then return nil end return o2(self, ...) end))]], TargetPath, Mem.Name, Mem.Name)
+			local Code = string.format([[-- Generated with DEX Recontinued by Tesker103
+local Inst = %s
+local compare = compareinstances or rawequal
+local o; o = hookfunction(getrawmetatable(game).__namecall, newcclosure(function(self, ...)
+    local method = getnamecallmethod()
+    if not checkcaller() and compare(self, Inst) and method == '%s' then
+        return nil
+    end
+    return o(self, ...)
+end))
+local o2; o2 = hookfunction(Inst.%s, newcclosure(function(self, ...)
+    if not checkcaller() and compare(self, Inst) then
+        return nil
+    end
+    return o2(self, ...)
+end))]], TargetPath, Mem.Name, Mem.Name)
 			ApplyInstantHook("Blocked", Code)
 		end})
 
 		PropContextMenu:Add({Name = "Hook Access", OnClick = function() 
 			local Mem = DebugExplorer.SelectedMember
 			local TargetPath = Explorer.GetInstancePath(Mem.Target)
-			local Template = string.format([[-- Generated with DEX Recontinued by Tesker103 local Inst = %s local compare = compareinstances or rawequal local o; o = hookfunction(getrawmetatable(game).__index, newcclosure(function(...) local self, arg = ... if not checkcaller() and compare(self, Inst) and arg == '%s' then -- Your logic here end return o(...) end))]], TargetPath, Mem.Name)
+			local Template = string.format([[-- Generated with DEX Recontinued by Tesker103
+local Inst = %s
+local compare = compareinstances or rawequal
+
+local o; o = hookfunction(getrawmetatable(game).__index, newcclosure(function(...)
+    local self, arg = ...
+    if not checkcaller() and compare(self, Inst) and arg == '%s' then
+        -- Your logic here
+    end
+    return o(...)
+end))]], TargetPath, Mem.Name)
 			HookCodeFrame:SetText(Template)
 			HookWindow:SetTitle("Hooking Property: " .. Mem.Name)
 			HookWindow:Show()
@@ -19315,7 +19891,16 @@ local DebugExplorer = {}
 		PropContextMenu:Add({Name = "Block Access", OnClick = function() 
 			local Mem = DebugExplorer.SelectedMember
 			local TargetPath = Explorer.GetInstancePath(Mem.Target)
-			local Code = string.format([[-- Generated with DEX Recontinued by Tesker103 local Inst = %s local compare = compareinstances or rawequal local o; o = hookfunction(getrawmetatable(game).__index, newcclosure(function(...) local self, arg = ... if not checkcaller() and compare(self, Inst) and arg == '%s' then return nil end return o(...) end))]], TargetPath, Mem.Name)
+			local Code = string.format([[-- Generated with DEX Recontinued by Tesker103
+local Inst = %s
+local compare = compareinstances or rawequal
+local o; o = hookfunction(getrawmetatable(game).__index, newcclosure(function(...)
+    local self, arg = ...
+    if not checkcaller() and compare(self, Inst) and arg == '%s' then
+        return nil
+    end
+    return o(...)
+end))]], TargetPath, Mem.Name)
 			ApplyInstantHook("Blocked", Code)
 		end})
 		
@@ -19438,14 +20023,25 @@ local DebugExplorer = {}
 		ConnFuncContextMenu:Add({Name = "Copy Func As Script", OnClick = function() 
 			if not env.setclipboard then return end
 			local Func = DebugExplorer.SelectedConnectionFunc
-			local Template = "-- Generated with DEX Recontinued\nlocal function findfunc(str)\n for i,v in next, getgc() do\n if type(v) == 'function' and tostring(v) == str then return v end\n end\nend\nlocal func = findfunc(\"" .. tostring(Func) .. "\")"
+			local Template = "-- Generated with DEX Recontinued\nlocal function findfunc(str)\n    for i,v in next, getgc() do\n        if type(v) == 'function' and tostring(v) == str then return v end\n    end\nend\nlocal func = findfunc(\"" .. tostring(Func) .. "\")"
 			env.setclipboard(Template)
 		end})
 		
 		ConnFuncContextMenu:Add({Name = "Hook Function", OnClick = function()
 			local Func = DebugExplorer.SelectedConnectionFunc
 			local Hash = Lib.GetHash(Func)
-			local Template = string.format([[-- Generated with DEX Recontinued local function findfunc(str) for i,v in next, getgc() do if type(v) == 'function' and getfunctionhash and getfunctionhash(v) == '%s' then return v end end end local target = findfunc() local o; o = hookfunction(target, function(...) -- Logic here return o(...) end)]], Hash)
+			local Template = string.format([[-- Generated with DEX Recontinued
+local function findfunc(str)
+    for i,v in next, getgc() do
+        if type(v) == 'function' and getfunctionhash and getfunctionhash(v) == '%s' then return v end
+    end
+end
+local target = findfunc()
+
+local o; o = hookfunction(target, function(...)
+    -- Logic here
+    return o(...)
+end)]], Hash)
 			HookCodeFrame:SetText(Template)
 			HookWindow:SetTitle("Hooking Connected Function")
 			HookWindow:Show()
@@ -19721,7 +20317,19 @@ local DebugExplorer = {}
 			
 			local Mem = DebugExplorer.SelectedMember
 			local TargetPath = Explorer.GetInstancePath(Mem.Target)
-			local Code = string.format([[-- Generated with DEX Recontinued by Tesker103 -- https://github.com/Tesker-103/DexRecontinued local Inst = %s local compare = compareinstances or rawequal local o; o = hookfunction(getrawmetatable(game).__index, newcclosure(function(...) local self, arg = ... if not checkcaller() and compare(self, Inst) and arg == '%s' then return %s end return o(...) end))]], TargetPath, Mem.Name, ValCode)
+			local Code = string.format([[-- Generated with DEX Recontinued by Tesker103
+-- https://github.com/Tesker-103/DexRecontinued
+
+local Inst = %s
+local compare = compareinstances or rawequal
+local o; o = hookfunction(getrawmetatable(game).__index, newcclosure(function(...)
+    local self, arg = ...
+
+    if not checkcaller() and compare(self, Inst) and arg == '%s' then
+        return %s
+    end
+    return o(...)
+end))]], TargetPath, Mem.Name, ValCode)
 			
 			ApplyInstantHook("Spoofed: " .. tostring(ValCode), Code)
 			SpoofWindow:Close()
@@ -19936,7 +20544,33 @@ Main = (function()
 	end
 
 	Main.LoadModule = function(name)
-		--[[if Main.Elevated then -- If you don't have filesystem api then ur outta luck tbh local control if EmbeddedModules then -- Offline Modules control = EmbeddedModules[name]() if not control then Main.Error("Missing Embedded Module: "..name) end end Main.AppControls[name] = control control.InitDeps(Main.GetInitDeps()) local moduleData = control.Main() Apps[name] = moduleData return moduleData else local module = script:WaitForChild("Modules"):WaitForChild(name, 2) if not module then Main.Error("CANNOT FIND MODULE " .. name) end local control = require(module) Main.AppControls[name] = control control.InitDeps(Main.GetInitDeps()) local moduleData = control.Main() Apps[name] = moduleData return moduleData end]]
+		--[[if Main.Elevated then -- If you don't have filesystem api then ur outta luck tbh
+			local control
+
+			if EmbeddedModules then -- Offline Modules
+				control = EmbeddedModules[name]()
+
+				if not control then Main.Error("Missing Embedded Module: "..name) end
+			end
+
+			Main.AppControls[name] = control
+			control.InitDeps(Main.GetInitDeps())
+
+			local moduleData = control.Main()
+			Apps[name] = moduleData
+			return moduleData
+		else
+			local module = script:WaitForChild("Modules"):WaitForChild(name, 2)
+			if not module then Main.Error("CANNOT FIND MODULE " .. name) end
+
+			local control = require(module)
+			Main.AppControls[name] = control
+			control.InitDeps(Main.GetInitDeps())
+
+			local moduleData = control.Main()
+			Apps[name] = moduleData
+			return moduleData
+		end]]
 		local control
 
 		if EmbeddedModules then -- Offline Modules
